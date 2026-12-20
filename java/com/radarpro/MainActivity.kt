@@ -1,27 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-package com.radarpro
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
-import android.os.Bundle
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.activity.ComponentActivity
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
 
-class MainActivity : ComponentActivity() {
+    <application
+        android:allowBackup="false"
+        android:label="RADAR PRO"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar"
+        android:usesCleartextTraffic="false">
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
 
-        val webView = WebView(this)
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
 
-        webView.settings.javaScriptEnabled = true
-        webView.settings.domStorageEnabled = true
+        </activity>
 
-        webView.webViewClient = WebViewClient()
-
-        webView.loadUrl(
-            "https://donish256-a22y.github.io/project-radar-pro/"
-        )
-
-        setContentView(webView)
-    }
-}
+    </application>
+</manifest>
