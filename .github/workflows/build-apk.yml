@@ -1,3 +1,4 @@
+
 name: RADAR PRO Android APK
 
 on:
@@ -25,7 +26,20 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build APKs
+      - name: Decrypt signing key
+        env:
+          ENC_PASS: ${{ secrets.KEYSTORE_ENCRYPTION_PASSWORD }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+            -in radarpro-release.p12.enc \
+            -out app/radarpro-release.p12 \
+            -pass env:ENC_PASS
+
+      - name: Build signed APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle assembleDebug assembleRelease
 
       - name: Upload Debug APK
@@ -34,8 +48,8 @@ jobs:
           name: RADAR-PRO-DEBUG
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Upload Release APK
+      - name: Upload Signed Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: RADAR-PRO-RELEASE-UNSIGNED
-          path: app/build/outputs/apk/release/app-release-unsigned.apk
+          name: RADAR-PRO-RELEASE-SIGNED
+          path: app/build/outputs/apk/release/app-release.apk
