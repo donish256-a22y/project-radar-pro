@@ -1,71 +1,128 @@
 
 package com.radarpro
 
-import android.Manifest
 import android.app.Activity
-import android.content.pm.PackageManager
 import android.os.Bundle
-import android.webkit.GeolocationPermissions
-import android.webkit.WebChromeClient
+import android.graphics.Color
+import android.view.ViewGroup
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceError
+import android.webkit.WebResourceResponse
 
 class MainActivity : Activity() {
 
     private lateinit var webView: WebView
-    private val locationRequestCode = 100
+    private lateinit var statusText: TextView
+
+    private fun showStatus(message: String) {
+        runOnUiThread {
+            statusText.text = message
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        webView = WebView(this)
-        webView.settings.javaScriptEnabled = true
-        webView.settings.domStorageEnabled = true
-        webView.settings.setGeolocationEnabled(true)
+        try {
+            val layout = LinearLayout(this)
+            layout.orientation = LinearLayout.VERTICAL
+            layout.setBackgroundColor(Color.BLACK)
 
-        webView.webViewClient = WebViewClient()
+            statusText = TextView(this)
+            statusText.text = "RADAR PRO: Ишга туширилмоқда..."
+            statusText.setTextColor(Color.WHITE)
+            statusText.textSize = 14f
+            statusText.setPadding(16, 16, 16, 16)
 
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onGeolocationPermissionsShowPrompt(
-                origin: String,
-                callback: GeolocationPermissions.Callback
-            ) {
-                val granted =
-                    ContextCompat.checkSelfPermission(
-                        this@MainActivity,
-                        Manifest.permission.ACCESS_FINE_LOCATION
-                    ) == PackageManager.PERMISSION_GRANTED
+            layout.addView(
+                statusText,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
 
-                if (granted) {
-                    callback.invoke(origin, true, false)
-                } else {
-                    callback.invoke(origin, false, false)
-                    ActivityCompat.requestPermissions(
-                        this@MainActivity,
-                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
-                        locationRequestCode
-                    )
+            webView = WebView(this)
+            webView.settings.javaScriptEnabled = true
+            webView.settings.domStorageEnabled = true
+            webView.settings.setGeolocationEnabled(true)
+
+            webView.webChromeClient = WebChromeClient()
+
+            webView.webViewClient = object : WebViewClient() {
+
+                override fun onPageStarted(
+                    view: WebView?,
+                    url: String?,
+                    favicon: android.graphics.Bitmap?
+                ) {
+                    showStatus("Саҳифа очилмоқда:\n$url")
+                }
+
+                override fun onPageFinished(
+                    view: WebView?,
+                    url: String?
+                ) {
+                    showStatus("Саҳифа юкланди.\n$url")
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        showStatus(
+                            "WEBVIEW ХАТОСИ:\n" +
+                            "Код: ${error?.errorCode}\n" +
+                            "Сабаб: ${error?.description}"
+                        )
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    errorResponse: WebResourceResponse?
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        showStatus(
+                            "HTTP ХАТОСИ:\n" +
+                            "Код: ${errorResponse?.statusCode}"
+                        )
+                    }
                 }
             }
-        }
 
-        setContentView(webView)
-        webView.loadUrl("https://donish256-a22y.github.io/project-radar-pro/")
-    }
+            layout.addView(
+                webView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                )
+            )
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == locationRequestCode &&
-            grantResults.isNotEmpty() &&
-            grantResults[0] == PackageManager.PERMISSION_GRANTED
-        ) {
-            webView.reload()
+            setContentView(layout)
+
+            showStatus("WebView ишга туширилмоқда...")
+
+            webView.loadUrl(
+                "https://donish256-a22y.github.io/project-radar-pro/"
+            )
+
+        } catch (e: Exception) {
+            val errorView = TextView(this)
+            errorView.setTextColor(Color.RED)
+            errorView.textSize = 16f
+            errorView.setPadding(20, 20, 20, 20)
+            errorView.text = "ANDROID ХАТОСИ:\n${e.stackTraceToString()}"
+            setContentView(errorView)
         }
     }
 
