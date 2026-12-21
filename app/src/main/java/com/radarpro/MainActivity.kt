@@ -220,7 +220,7 @@ class MainActivity : ComponentActivity(), LocationListener {
 
     override fun onLocationChanged(location: Location) {
         val accuracy = location.accuracy
-        accuracyText.text = "GPS аниқлиги: \${accuracy.toInt()} м"
+        accuracyText.text = "GPS аниқлиги: " + accuracy.toInt() + " м"
         coordinatesText.text = String.format(
             Locale.US,
             "Координаталар: %.6f, %.6f",
