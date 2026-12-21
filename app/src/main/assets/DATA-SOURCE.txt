@@ -1,0 +1,10 @@
+RADAR PRO CAMERA DATA
+
+Bundled dataset: OpenStreetMap-derived Uzbekistan camera points.
+Source repository: https://github.com/muminoff/uzbspeedcameradb
+Dataset path: data/cameras.json
+License: Open Database License (ODbL); attribution to OpenStreetMap contributors.
+
+IMPORTANT: This is a community-maintained open dataset, not an official or complete enforcement inventory. Coordinates, direction and speed limits may be missing, outdated, approximate or incorrect. It may omit mobile and temporary radar units. Never rely on this app as a substitute for posted speed limits, road signs or safe driving.
+
+The offline camera list and GPS proximity alerts are available without a network connection. The online map tiles require internet access.
