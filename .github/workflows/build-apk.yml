@@ -1,8 +1,10 @@
-
 name: RADAR PRO Android APK
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - radar-pro-next
 
 permissions:
   contents: read
@@ -28,7 +30,7 @@ jobs:
 
       - name: Decrypt signing key
         env:
-          ENC_PASS: ${{ secrets.KEYSTORE_ENCRYPTION_PASSWORD }}
+          ENC_PASS: \${{ secrets.KEYSTORE_ENCRYPTION_PASSWORD }}
         run: |
           openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
             -in radarpro-release.p12.enc \
@@ -37,9 +39,9 @@ jobs:
 
       - name: Build signed APK
         env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEYSTORE_PASSWORD: \${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: \${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: \${{ secrets.KEY_PASSWORD }}
         run: gradle assembleDebug assembleRelease
 
       - name: Upload Debug APK
