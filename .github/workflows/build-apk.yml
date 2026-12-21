@@ -1,4 +1,4 @@
-name: RADAR PRO Android APK
+name: RADAR PRO Android APK — Signed Release
 
 on:
   workflow_dispatch:
