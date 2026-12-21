@@ -24,6 +24,10 @@ android {
         jvmTarget = "17"
     }
 
+    tasks.withType<JavaCompile>().configureEach {
+        options.release.set(17)
+    }
+
     signingConfigs {
         create("release") {
             storeFile = file("radarpro-release.p12")
