@@ -1,4 +1,3 @@
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -12,6 +11,7 @@ android {
         applicationId = "com.radarpro"
         minSdk = 24
         targetSdk = 35
+
         versionCode = 2
         versionName = "1.0.1"
     }
@@ -20,6 +20,7 @@ android {
         create("release") {
             storeFile = file("radarpro-release.p12")
             storeType = "PKCS12"
+
             storePassword = System.getenv("KEYSTORE_PASSWORD")
             keyAlias = System.getenv("KEY_ALIAS")
             keyPassword = System.getenv("KEY_PASSWORD")
@@ -27,13 +28,18 @@ android {
     }
 
     buildTypes {
-        getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+        getByName("debug") {
             isMinifyEnabled = false
+        }
+
+        getByName("release") {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.activity:activity-ktx:1.10.0")
 }
