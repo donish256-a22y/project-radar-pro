@@ -12,13 +12,30 @@ import android.widget.LinearLayout
 import android.graphics.Color
 import android.view.Gravity
 import androidx.activity.ComponentActivity
-import androidx.core.app.ActivityCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity(), LocationListener {
 
     private lateinit var locationManager: LocationManager
     private lateinit var speedText: TextView
     private lateinit var gpsText: TextView
+
+    private val locationPermission =
+        registerForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) { permissions ->
+
+            val granted =
+                permissions[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                permissions[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+
+            if (granted) {
+                startGPS()
+            } else {
+                gpsText.text = "GPS: рухсат берилмаган"
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,34 +77,54 @@ class MainActivity : ComponentActivity(), LocationListener {
 
         setContentView(layout)
 
-        locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
+        locationManager =
+            getSystemService(LOCATION_SERVICE) as LocationManager
 
-        if (ActivityCompat.checkSelfPermission(
-                this,
-                Manifest.permission.ACCESS_FINE_LOCATION
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            ActivityCompat.requestPermissions(
-                this,
+        val fineGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val coarseGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (fineGranted || coarseGranted) {
+            startGPS()
+        } else {
+            locationPermission.launch(
                 arrayOf(
                     Manifest.permission.ACCESS_FINE_LOCATION,
                     Manifest.permission.ACCESS_COARSE_LOCATION
-                ),
-                100
+                )
             )
-        } else {
-            startGPS()
         }
     }
 
     private fun startGPS() {
         try {
+            if (
+                ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                ) != PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(
+                    this,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                gpsText.text = "GPS: рухсат керак"
+                return
+            }
+
             locationManager.requestLocationUpdates(
                 LocationManager.GPS_PROVIDER,
                 1000L,
                 1f,
                 this
             )
+
             gpsText.text = "GPS: фаол"
         } catch (e: Exception) {
             gpsText.text = "GPS: хатолик"
@@ -95,34 +132,51 @@ class MainActivity : ComponentActivity(), LocationListener {
     }
 
     override fun onLocationChanged(location: Location) {
-        val speed = location.speed * 3.6
-        speedText.text = "${speed.toInt()} km/h"
-        gpsText.text = "GPS: аниқлик ${location.accuracy.toInt()} м"
-    }
+        val speed = location.speed * 3.6f
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 100 &&
-            grantResults.isNotEmpty() &&
-            grantResults[0] == PackageManager.PERMISSION_GRANTED
-        ) {
-            startGPS()
-        }
+        speedText.text = "${speed.toInt()} km/h"
+
+        gpsText.text =
+            "GPS: аниқлик ${location.accuracy.toInt()} м"
     }
 
     override fun onProviderDisabled(provider: String) {
         gpsText.text = "GPS: ўчирилган"
     }
 
-    override fun onProviderEnabled(provider: String) {}
+    override fun onProviderEnabled(provider: String) {
+        gpsText.text = "GPS: фаол"
+    }
 
+    @Deprecated("Deprecated in Android")
     override fun onStatusChanged(
         provider: String?,
         status: Int,
         extras: Bundle?
     ) {}
+    
+    override fun onPause() {
+        super.onPause()
+        locationManager.removeUpdates(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+
+        if (::locationManager.isInitialized) {
+            val fineGranted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+            val coarseGranted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (fineGranted || coarseGranted) {
+                startGPS()
+            }
+        }
+    }
 }
