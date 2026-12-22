@@ -22,6 +22,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
     private lateinit var mapView: WebView
     private var tts: TextToSpeech? = null
     private var mapReady = false
+    private var gpsStarted = false
     private var lastAlertText = ""
     private var lastAlertAt = 0L
 
@@ -64,14 +65,16 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
         ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     private fun startGPS() {
-        if (!hasLocationPermission()) return
+        if (!hasLocationPermission() || gpsStarted) return
         try {
             if (locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
                 locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 2f, this)
+                gpsStarted = true
                 locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { onLocationChanged(it) }
             } else {
                 Toast.makeText(this, "Телефонда GPS ни ёқинг", Toast.LENGTH_LONG).show()
                 locationManager.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 3000L, 5f, this)
+                gpsStarted = true
             }
         } catch (_: SecurityException) {
             Toast.makeText(this, "GPS рухсати берилмаган", Toast.LENGTH_SHORT).show()
@@ -124,7 +127,10 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
         if (::locationManager.isInitialized && hasLocationPermission()) startGPS()
     }
     override fun onPause() {
-        if (::locationManager.isInitialized) locationManager.removeUpdates(this)
+        if (::locationManager.isInitialized) {
+            locationManager.removeUpdates(this)
+            gpsStarted = false
+        }
         super.onPause()
     }
     override fun onDestroy() {
