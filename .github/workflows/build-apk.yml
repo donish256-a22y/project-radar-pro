@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - radar-pro-next
+      - radar-pro-map-voice
 
 permissions:
   contents: read
