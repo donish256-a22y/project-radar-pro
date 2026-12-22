@@ -286,6 +286,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
                 aiBusy = false
             }
             val finalAnswer = answer
+            runOnUiThread { js("window.showReply(" + JSONObject.quote(finalAnswer) + ")") }
             var audioBase64: String? = null
             try {
                 if (finalAnswer.length >= 20 && endpoint.isNotBlank()) {
@@ -307,7 +308,6 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
             } catch (_: Exception) {}
             val audio = audioBase64
             runOnUiThread {
-                js("window.showReply(" + JSONObject.quote(finalAnswer) + ")")
                 if (audio != null && mapReady) {
                     mapView.evaluateJavascript("window.playAiAudio(" + JSONObject.quote(audio) + ")", null)
                 } else speakUzbek(finalAnswer)
