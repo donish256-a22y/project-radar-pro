@@ -1,57 +1,83 @@
 <!doctype html>
-<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>RADAR PRO</title>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>RADAR PRO 3D</title>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111f;font-family:Arial,sans-serif;color:#fff}
-#map{position:absolute;inset:0;overflow:hidden;background:#182b3c;touch-action:none}.tile{position:absolute;width:256px;height:256px;user-select:none;pointer-events:none;background:#26384a}
+*{box-sizing:border-box}html,body,#map{margin:0;width:100%;height:100%;overflow:hidden;background:#07111f;font-family:Arial,sans-serif;color:#fff}
 .top{position:absolute;z-index:10;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
 .panel{background:#101f33ed;border:1px solid #28435f;border-radius:14px;padding:10px 13px;box-shadow:0 4px 18px #0008}
 .brand{font-weight:900;letter-spacing:1px}.small{font-size:11px;color:#a9c0d8;margin-top:4px}.speed{font-size:23px;font-weight:800;text-align:right}
 #status{position:absolute;z-index:10;top:82px;left:12px;right:12px;background:#101f33e8;color:#d6eaff;padding:9px 12px;border-radius:10px;font-size:12px}
-.controls{position:absolute;z-index:12;right:12px;bottom:105px;display:flex;flex-direction:column;gap:7px}
+.controls{position:absolute;z-index:12;right:12px;bottom:150px;display:flex;flex-direction:column;gap:7px}
 button{border:0;border-radius:12px;background:#0878d1;color:white;padding:12px;font-weight:800;font-size:13px;box-shadow:0 3px 10px #0006}
-.controls button{width:46px;height:46px;font-size:21px;padding:0}
+.controls button{width:46px;height:46px;font-size:19px;padding:0}
 .bottom{position:absolute;z-index:12;bottom:14px;left:12px;right:12px;display:flex;gap:7px}
 .bottom button{flex:1;min-width:0;padding:13px 5px;font-size:11px}
-#car{position:absolute;width:34px;height:34px;z-index:5;transform:translate(-50%,-50%);font-size:28px;text-align:center;text-shadow:0 2px 6px #000}
-.camera{position:absolute;z-index:6;width:22px;height:22px;border-radius:50%;background:#e32636;border:3px solid white;box-shadow:0 1px 7px #000;transform:translate(-50%,-50%);text-align:center;font-size:12px;line-height:16px}
-#voice{position:absolute;z-index:15;bottom:78px;left:12px;right:70px;background:#101f33ed;border:1px solid #34516e;border-radius:12px;padding:9px 11px;font-size:12px;min-height:34px}
-#mic{position:absolute;z-index:15;right:12px;bottom:68px;width:48px;height:48px;border-radius:50%;font-size:21px;background:#d12d42}#settingsBtn{position:absolute;z-index:15;left:12px;bottom:68px;width:48px;height:42px;padding:0;background:#29445d}#settings{display:none;position:absolute;z-index:30;left:12px;right:12px;top:50%;transform:translateY(-50%);padding:16px;background:#101f33;border:1px solid #34516e;border-radius:16px;box-shadow:0 10px 40px #000b}#settings input{width:100%;padding:13px;border-radius:9px;border:1px solid #45617b;background:#07111f;color:#fff;font-size:13px;margin:10px 0}#settings .actions{display:flex;gap:8px}#settings .actions button{flex:1}#settings p{font-size:12px;color:#a9c0d8;line-height:1.5}
+#voice{position:absolute;z-index:15;bottom:78px;left:68px;right:70px;background:#101f33ed;border:1px solid #34516e;border-radius:12px;padding:9px 11px;font-size:12px;min-height:34px}
+#mic{position:absolute;z-index:15;right:12px;bottom:68px;width:48px;height:48px;border-radius:50%;font-size:21px;background:#d12d42}
+#settingsBtn{position:absolute;z-index:15;left:12px;bottom:68px;width:48px;height:42px;padding:0;background:#29445d}
+#settings{display:none;position:absolute;z-index:30;left:12px;right:12px;top:50%;transform:translateY(-50%);padding:16px;background:#101f33;border:1px solid #34516e;border-radius:16px;box-shadow:0 10px 40px #000b}
+#settings input{width:100%;padding:13px;border-radius:9px;border:1px solid #45617b;background:#07111f;color:#fff;font-size:13px;margin:10px 0}
+#settings .actions{display:flex;gap:8px}#settings .actions button{flex:1}#settings p{font-size:12px;color:#a9c0d8;line-height:1.5}
+.car-marker{font-size:29px;line-height:34px;filter:drop-shadow(0 2px 4px #000);width:36px;height:36px;text-align:center}
+.camera-marker{width:23px;height:23px;border-radius:50%;background:#df2638;border:3px solid #fff;color:#fff;font-weight:bold;text-align:center;line-height:17px;box-shadow:0 2px 7px #000}
+.maplibregl-ctrl-attrib{font-size:9px!important}
 </style></head><body>
-<div id="map"><div id="tiles"></div><div id="markers"></div><div id="car">🚘</div></div>
-<div class="top"><div class="panel"><div class="brand">RADAR PRO</div><div class="small">Йўлдаги ёрдамчингиз</div></div><div class="panel"><div class="speed" id="speed">0 км/соат</div><div class="small" id="accuracy">GPS кутилмоқда</div></div></div>
-<div id="status">Харита юкланмоқда…</div><div id="attribution" style="position:absolute;z-index:8;right:5px;bottom:5px;background:#101f33cc;color:#d6eaff;padding:3px 6px;border-radius:5px;font-size:9px">© OpenStreetMap contributors</div>
-<div class="controls"><button onclick="zoom(1)">+</button><button onclick="zoom(-1)">−</button><button onclick="centerCar()">◎</button></div>
-<div id="voice">Микрофонни босиб гапиринг. Овоз таниш телефон хизматига боғлиқ.</div><button id="mic" onclick="RadarBridge.listen()">🎙</button><button id="settingsBtn" onclick="openSettings()">⚙</button><div id="settings"><b>ОНЛАЙН AI СОЗЛАМАЛАРИ</b><p>Cloudflare Worker HTTPS манзилини киритинг. Groq API калитини бу ерга ёзманг.</p><input id="aiUrl" type="url" placeholder="https://radar-pro-ai.example.workers.dev"><div class="actions"><button onclick="saveSettings()">САҚЛАШ</button><button onclick="closeSettings()" style="background:#29445d">ЁПИШ</button></div></div>
-<div class="bottom"><button onclick="centerCar()">МАШИНАМ</button><button onclick="RadarBridge.reloadCameras()">КАМЕРАЛАРНИ ЯНГИЛАШ</button></div>
+<div id="map"></div>
+<div class="top"><div class="panel"><div class="brand">RADAR PRO</div><div class="small">3D ЙЎЛ ЁРДАМЧИСИ</div></div><div class="panel"><div class="speed" id="speed">0 км/соат</div><div class="small" id="accuracy">GPS кутилмоқда</div></div></div>
+<div id="status">3D харита юкланмоқда…</div>
+<div class="controls"><button onclick="zoom(1)">+</button><button onclick="zoom(-1)">−</button><button onclick="toggle3d()">3D</button><button onclick="centerCar()">◎</button></div>
+<div id="voice">Микрофонни босиб гапиринг. Онлайн AI сервери созланиши керак.</div>
+<button id="mic" onclick="RadarBridge.listen()">🎙</button><button id="settingsBtn" onclick="openSettings()">⚙</button>
+<div id="settings"><b>ОНЛАЙН AI СОЗЛАМАЛАРИ</b><p>Cloudflare Worker HTTPS манзилини киритинг. Groq API калитини бу ерга ёзманг.</p><input id="aiUrl" type="url" placeholder="https://radar-pro-ai.example.workers.dev"><div class="actions"><button onclick="saveSettings()">САҚЛАШ</button><button onclick="closeSettings()" style="background:#29445d">ЁПИШ</button></div></div>
+<div class="bottom"><button onclick="centerCar()">МАШИНАМ</button><button onclick="RadarBridge.reloadCameras()">КАМЕРАЛАР</button></div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" onerror="fallbackMap()"></script>
 <script>
-const map=document.getElementById('map'),tiles=document.getElementById('tiles'),markers=document.getElementById('markers'),carEl=document.getElementById('car');
-let center={lat:41.3,lon:64.5},z=6,car=null,cameras=[],drag=null,alerted='',lastAlertAt=0;
-function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
-function world(lat,lon,zoom){const n=2**zoom,x=(lon+180)/360*n,rad=lat*Math.PI/180,y=(1-Math.log(Math.tan(rad)+1/Math.cos(rad))/Math.PI)/2*n;return{x:x*256,y:y*256}}
-function geo(x,y,zoom){const n=2**zoom,lon=x/(256*n)*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*y/(256*n))))*180/Math.PI;return{lat,lon}}
-function render(){
- const w=map.clientWidth,h=map.clientHeight,c=world(center.lat,center.lon,z),left=c.x-w/2,top=c.y-h/2;
- tiles.innerHTML='';const minX=Math.floor(left/256),maxX=Math.floor((left+w)/256),minY=Math.floor(top/256),maxY=Math.floor((top+h)/256),n=2**z;
- for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++){if(y<0||y>=n)continue;const img=document.createElement('img');img.className='tile';img.draggable=false;const tx=((x%n)+n)%n;img.src='https://tile.openstreetmap.org/'+z+'/'+tx+'/'+y+'.png';img.style.left=(x*256-left)+'px';img.style.top=(y*256-top)+'px';img.onerror=()=>{if(!img.dataset.fallback){img.dataset.fallback='1';img.src='https://basemaps.cartocdn.com/rastertiles/voyager/'+z+'/'+tx+'/'+y+'.png'}else{img.style.background='#26384a';setStatus('Харита серверлари жавоб бермаяпти. Интернетни текширинг.')}};img.onload=()=>setStatus('Харита юкланди • OpenStreetMap');tiles.appendChild(img)}
- drawMarkers(left,top);
-}
-function drawMarkers(leftOverride,topOverride){
- const c=world(center.lat,center.lon,z),left=leftOverride??(c.x-map.clientWidth/2),top=topOverride??(c.y-map.clientHeight/2);
- if(car){const p=world(car.lat,car.lon,z);carEl.style.left=(p.x-left)+'px';carEl.style.top=(p.y-top)+'px';carEl.style.transform='translate(-50%,-50%) rotate('+car.bearing+'deg)'}
- markers.innerHTML='';cameras.forEach(ca=>{const p=world(ca.lat,ca.lon,z);const el=document.createElement('div');el.className='camera';el.textContent='!';el.style.left=(p.x-left)+'px';el.style.top=(p.y-top)+'px';el.title='OSM даги тезлик назорати белгиси';markers.appendChild(el)});
-}
-window.updateCar=function(lat,lon,speed,bearing,accuracy){car={lat,lon,bearing};document.getElementById('speed').textContent=Math.round(speed)+' км/соат';document.getElementById('accuracy').textContent='GPS аниқлиги '+Math.round(accuracy)+' м';if(!window.centered){center={lat,lon};window.centered=true;render()}else drawMarkers();checkCameras();setStatus('GPS фаол • камералар: '+cameras.length)};
-window.setCameras=function(data){cameras=Array.from(data||[]);drawMarkers();setStatus(cameras.length+' та OSM камера белгиси топилди');checkCameras()};
-window.cameraStatus=function(t){setStatus(t)};
+let map=null,carMarker=null,carElement=null,cameras=[],cameraMarkers=[],car=null,follow=true,threeD=true,lastAlertId='',lastAlertAt=0;
+function fallbackMap(){setStatus('3D харита юкланмади. Оддий харита очиляпти…');setTimeout(()=>location.href='file:///android_asset/map-fallback.html',900)}
 function setStatus(t){document.getElementById('status').textContent=t}
-function centerCar(){if(car){center={lat:car.lat,lon:car.lon};window.centered=true;render()}else setStatus('GPS жойлашуви кутилмоқда')}
-function zoom(d){z=clamp(z+d,3,19);render()}
-function checkCameras(){if(!car||!cameras.length)return;let best=null,dist=1e9;cameras.forEach(c=>{const R=6371000,p=Math.PI/180,a=(c.lat-car.lat)*p,b=(c.lon-car.lon)*p,h=Math.sin(a/2)**2+Math.cos(car.lat*p)*Math.cos(c.lat*p)*Math.sin(b/2)**2,d=2*R*Math.asin(Math.sqrt(h));if(d<dist){dist=d;best=c}});if(!best||dist>500)return;const now=Date.now();if(best.id===alerted&&now-lastAlertAt<90000)return;const target=world(best.lat,best.lon,z),origin=world(car.lat,car.lon,z),bearing=(Math.atan2(target.x-origin.x,-(target.y-origin.y))*180/Math.PI+360)%360;const delta=Math.abs(((bearing-car.bearing+540)%360)-180);if(delta>85)return;alerted=best.id;lastAlertAt=now;const msg='Диққат! Ҳаракат йўналишингизда тезлик назорати белгиси бор. Масофа тахминан '+Math.round(dist)+' метр.';if(window.RadarBridge)RadarBridge.speak(msg)}
-map.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,c:{...center}};map.setPointerCapture(e.pointerId)});
-map.addEventListener('pointermove',e=>{if(!drag)return;const a=world(drag.c.lat,drag.c.lon,z),p=geo(a.x-(e.clientX-drag.x),a.y-(e.clientY-drag.y),z);center=p;render()});
-map.addEventListener('pointerup',()=>drag=null);map.addEventListener('pointercancel',()=>drag=null);
+function initMap(){
+ if(!window.maplibregl){fallbackMap();return}
+ try{
+  map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[64.5,41.3],zoom:5,pitch:55,bearing:0,maxPitch:75,attributionControl:true,logoPosition:'bottom-left'});
+  map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:false,visualizePitch:true}),'top-left');
+  map.on('load',()=>{
+   try{
+    map.addSource('radar-buildings',{type:'vector',url:'https://tiles.openfreemap.org/planet'});
+    const layers=map.getStyle().layers;let labelLayer;
+    for(const l of layers){if(l.type==='symbol'&&l.layout&&l.layout['text-field']){labelLayer=l.id;break}}
+    map.addLayer({id:'radar-3d-buildings',source:'radar-buildings','source-layer':'building',type:'fill-extrusion',minzoom:14,filter:['!=',['get','hide_3d'],true],paint:{'fill-extrusion-color':'#9db4c7','fill-extrusion-height':['interpolate',['linear'],['zoom'],14,0,16,['coalesce',['get','render_height'],8]],'fill-extrusion-base':['coalesce',['get','render_min_height'],0],'fill-extrusion-opacity':0.82}},labelLayer);
+   }catch(e){}
+   setStatus('3D харита тайёр • GPS жойлашуви кутилмоқда');
+  });
+  map.on('error',e=>{if(!map.loaded())setStatus('Харита маълумотини юклашда интернет хатоси')});
+ }catch(e){fallbackMap()}
+}
+function zoom(d){if(map)map[d>0?'zoomIn':'zoomOut']({duration:250})}
+function toggle3d(){if(!map)return;threeD=!threeD;map.easeTo({pitch:threeD?55:0,duration:500});setStatus(threeD?'3D кўриниш ёқилди':'2D кўриниш ёқилди')}
+function centerCar(){if(!map||!car){setStatus('GPS жойлашуви кутилмоқда');return}follow=true;map.easeTo({center:[car.lon,car.lat],zoom:Math.max(map.getZoom(),16),pitch:threeD?55:0,bearing:car.bearing||map.getBearing(),duration:700})}
+function ensureCarMarker(){
+ if(carMarker)return;
+ carElement=document.createElement('div');carElement.className='car-marker';carElement.textContent='🚘';
+ carMarker=new maplibregl.Marker({element:carElement,anchor:'center',rotationAlignment:'map'}).setLngLat([car.lon,car.lat]).addTo(map);
+}
+window.updateCar=function(lat,lon,speed,bearing,accuracy){
+ car={lat,lon,speed,bearing,accuracy};document.getElementById('speed').textContent=Math.round(speed)+' км/соат';document.getElementById('accuracy').textContent='GPS аниқлиги '+Math.round(accuracy)+' м';
+ if(!map||!map.loaded())return;ensureCarMarker();carMarker.setLngLat([lon,lat]);carElement.style.transform='rotate('+(bearing||0)+'deg)';
+ if(follow){map.easeTo({center:[lon,lat],zoom:Math.max(map.getZoom(),16),bearing:speed>4?(bearing||map.getBearing()):map.getBearing(),pitch:threeD?55:0,duration:350})}
+ checkCameras();setStatus('GPS фаол • назорат белгиси: '+cameras.length);
+};
+window.setCameras=function(data){cameras=Array.from(data||[]);cameraMarkers.forEach(m=>m.remove());cameraMarkers=[];if(!map||!map.loaded())return;cameras.forEach(c=>{const el=document.createElement('div');el.className='camera-marker';el.textContent='!';const marker=new maplibregl.Marker({element:el,anchor:'center'}).setLngLat([c.lon,c.lat]).setPopup(new maplibregl.Popup({offset:14}).setText('OSM базасидаги тезлик назорати белгиси')).addTo(map);cameraMarkers.push(marker)});setStatus(cameras.length+' та камера белгиси топилди. Маълумотлар тўлиқ бўлмаслиги мумкин.');checkCameras()};
+function distance(a,b){const p=Math.PI/180,d1=(b.lat-a.lat)*p,d2=(b.lon-a.lon)*p,h=Math.sin(d1/2)**2+Math.cos(a.lat*p)*Math.cos(b.lat*p)*Math.sin(d2/2)**2;return 12742000*Math.asin(Math.sqrt(h))}
+function bearingTo(a,b){const p=Math.PI/180,y=Math.sin((b.lon-a.lon)*p)*Math.cos(b.lat*p),x=Math.cos(a.lat*p)*Math.sin(b.lat*p)-Math.sin(a.lat*p)*Math.cos(b.lat*p)*Math.cos((b.lon-a.lon)*p);return(Math.atan2(y,x)*180/Math.PI+360)%360}
+function checkCameras(){if(!car||!cameras.length)return;let best=null,dist=1e9;cameras.forEach(c=>{const d=distance(car,c);if(d<dist){dist=d;best=c}});if(!best||dist>600)return;const now=Date.now();if(best.id===lastAlertId&&now-lastAlertAt<90000)return;if(car.speed>5){const delta=Math.abs(((bearingTo(car,best)-car.bearing+540)%360)-180);if(delta>85)return}lastAlertId=best.id;lastAlertAt=now;RadarBridge.speak('Диққат! Йўналишингизда тезлик назорати белгиси бор. Масофа тахминан '+Math.round(dist)+' метр. Йўлга эътибор беринг.')}
 window.showHeard=t=>{document.getElementById('voice').textContent='Сиз: '+t};
 window.showReply=t=>{document.getElementById('voice').textContent='RADAR PRO: '+t};
 window.voiceStatus=t=>{document.getElementById('voice').textContent=t};
-window.openSettings=function(){document.getElementById('settings').style.display='block';try{document.getElementById('aiUrl').value=RadarBridge.getAiEndpoint()||''}catch(e){}};window.closeSettings=function(){document.getElementById('settings').style.display='none'};window.saveSettings=function(){try{RadarBridge.setAiEndpoint(document.getElementById('aiUrl').value)}catch(e){voiceStatus('AI манзилини сақлаб бўлмади')}};window.aiEndpointSaved=function(url){voiceStatus(url?'Онлайн AI сервер манзили сақланди':'Онлайн AI манзили ўчирилди');closeSettings()};window.addEventListener('resize',render);render();setStatus('Харита тайёр • GPS жойлашуви кутилмоқда');
+window.cameraStatus=t=>setStatus(t);
+window.openSettings=function(){document.getElementById('settings').style.display='block';try{document.getElementById('aiUrl').value=RadarBridge.getAiEndpoint()||''}catch(e){}};
+window.closeSettings=function(){document.getElementById('settings').style.display='none'};
+window.saveSettings=function(){try{RadarBridge.setAiEndpoint(document.getElementById('aiUrl').value)}catch(e){voiceStatus('AI манзилини сақлаб бўлмади')}};
+window.aiEndpointSaved=function(url){voiceStatus(url?'Онлайн AI сервер манзили сақланди':'Онлайн AI манзили ўчирилди');closeSettings()};
+window.addEventListener('load',()=>{setTimeout(()=>{if(!map||!map.loaded())fallbackMap()},18000)});
+initMap();
 </script></body></html>
