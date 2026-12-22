@@ -16,6 +16,28 @@ export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname === "/tts") {
+      if (!env.OVOZAI_API_KEY) return json({ error: "Uzbek neural voice is not configured" }, 503);
+      let ttsInput;
+      try { ttsInput = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
+      const speechText = String(ttsInput.text || "").trim().slice(0, 1200);
+      if (speechText.length < 20) return json({ error: "Text is too short for speech synthesis" }, 400);
+      try {
+        const audioResponse = await fetch("https://api.ovozai.uz/v1/audio/speech", {
+          method: "POST",
+          headers: { "Authorization": "Bearer " + env.OVOZAI_API_KEY, "Content-Type": "application/json" },
+          body: JSON.stringify({ input: speechText, voice: ttsInput.voice === "female" ? "female" : "male", response_format: "mp3" })
+        });
+        if (!audioResponse.ok) return json({ error: "Uzbek voice service returned HTTP " + audioResponse.status }, audioResponse.status);
+        const bytes = new Uint8Array(await audioResponse.arrayBuffer());
+        let binary = "";
+        for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        return json({ audio: btoa(binary), mime: "audio/mpeg" });
+      } catch {
+        return json({ error: "Uzbek voice service is temporarily unavailable" }, 502);
+      }
+    }
+
     if (request.method === "GET" && url.pathname === "/health") {
       return json({ ok: true, service: "RADAR PRO AI", model: env.GROQ_MODEL || "openai/gpt-oss-120b" });
     }
