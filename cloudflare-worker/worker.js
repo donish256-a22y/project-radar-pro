@@ -55,6 +55,13 @@ export default {
           model: env.GROQ_MODEL || "openai/gpt-oss-120b",
           messages: [
             { role: "system", content: system },
+            ...((Array.isArray(input.history) ? input.history : []).slice(-10).flatMap(turn => {
+              const userText = String(turn?.user || "").slice(0, 2000);
+              const assistantText = String(turn?.assistant || "").slice(0, 2000);
+              return userText && assistantText
+                ? [{ role: "user", content: userText }, { role: "assistant", content: assistantText }]
+                : [];
+            })),
             { role: "user", content: message }
           ],
           temperature: 0.6,
