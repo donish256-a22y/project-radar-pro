@@ -45,38 +45,49 @@ function distance(a,b,c,d){const R=6371000,p=Math.PI/180,dp=(c-a)*p,dl=(d-b)*p,x
 function onPosition(p){lastPos=p;let c=p.coords,spd=c.speed==null?null:Math.max(0,c.speed*3.6);if(spd===null&&previousFix){let dt=(p.timestamp-previousFix.timestamp)/1000;if(dt>0&&dt<15){let moved=distance(previousFix.coords.latitude,previousFix.coords.longitude,c.latitude,c.longitude);spd=(moved/dt)*3.6}}previousFix=p;el('speed').textContent=spd===null?'--':Math.round(spd);el('accuracy').textContent=Math.round(c.accuracy)+' м';el('coords').textContent=c.latitude.toFixed(6)+', '+c.longitude.toFixed(6);el('movement').textContent=spd!==null&&spd>3?'Ҳаракатда':'Тўхтаб турибди';if(mapReady)updateMapPosition(c.latitude,c.longitude,c.heading);el('mapSpeed').textContent=spd===null?'--':Math.round(spd);el('mapGpsState').textContent=c.accuracy<40?'GPS • ЯХШИ СИГНАЛ':'GPS • АНИҚЛИК ПАСТ';sayStatus(c.accuracy<40?'GPS ФАОЛ • ЯХШИ СИГНАЛ':'GPS фаол • аниқлик паст');if(c.accuracy>100){el('alert').textContent='GPS аниқлиги паст. Огоҳлантириш масофаси хатоликка эга бўлиши мумкин.';return}
 let nearest=null,dist=Infinity;for(const cam of cameras){let d=distance(c.latitude,c.longitude,cam.latitude,cam.longitude);if(d<dist){dist=d;nearest=cam}}
 if(nearest){el('nearest').textContent=nearest.road_direction||typeName(nearest.camera_type);el('camtype').textContent=typeName(nearest.camera_type)+' • '+(nearest.compass_direction||'йўналиш номаълум');el('distance').textContent=dist<1000?Math.round(dist)+' м':(dist/1000).toFixed(1)+' км';el('limit').textContent='Тезлик чеклови: '+(nearest.speed_limit||'номаълум')+(nearest.speed_limit?' км/соат':'');let box=el('alert');box.classList.toggle('hot',dist<=settings.range);if(dist<=settings.range){box.textContent='ДИҚҚАТ! '+Math.round(dist)+' метрда камера бор. Тезликни назорат қилинг.';let key=nearest.id,now=Date.now(),prev=lastAlert[key]||0;if(!prev||now-prev>(settings.repeat?30000:180000)){speak('Диққат. '+Math.round(dist)+' метрда '+typeName(nearest.camera_type)+'. Тезлик ва йўл қоидаларига амал қилинг.');lastAlert[key]=now}}else{box.textContent='Йўлда эҳтиёт бўлинг. Яқин камера масофаси кўрсатилмоқда.'}
-if(settings.overspeed&&nearest.speed_limit&&spd!==null&&spd>nearest.speed_limit+3){box.textContent='ТЕЗЛИК ЧЕКЛОВИДАН ОШДИНГИЗ! '+nearest.speed_limit+' км/соат';let nowOver=Date.now();if(nowOver-lastOverspeedAlert>30000){speak('Тезлик чекловидан ошдингиз');lastOverspeedAlert=nowOver}}
+if(settings.overspeed&&dist<=settings.range&&nearest.camera_type==='speed_camera'&&nearest.speed_limit&&spd!==null&&spd>nearest.speed_limit+3){box.textContent='ТЕЗЛИК ЧЕКЛОВИДАН ОШДИНГИЗ! '+nearest.speed_limit+' км/соат';let nowOver=Date.now();if(nowOver-lastOverspeedAlert>30000){speak('Тезлик чекловидан ошдингиз');lastOverspeedAlert=nowOver}}
 if(map&&mapReady){updateMapPosition(c.latitude,c.longitude,c.heading)}el('mapSpeed').textContent=spd===null?'--':Math.round(spd);el('mapGpsState').textContent=c.accuracy<40?'GPS • ЯХШИ СИГНАЛ':'GPS • АНИҚЛИК ПАСТ';
 }else{el('nearest').textContent='Камера топилмади';el('distance').textContent='--'}}
 function typeName(t){return t==='speed_camera'?'Тезлик камераси':t==='alpr'?'Авторақамни аниқлаш камераси':t==='traffic_camera'?'Светофор/йўл назорати камераси (тури базада аниқ эмас)':t==='red_light_camera'?'Қизил чироқ назорати':t==='seatbelt_camera'?'Хавфсизлик камари назорати':'Йўл камераси'}
 function renderList(){let q=(el('search').value||'').toLowerCase(),items=cameras.filter(c=>(String(c.road_direction||'')+' '+typeName(c.camera_type)).toLowerCase().includes(q));el('dbinfo').textContent=items.length+' / '+cameras.length+' та нуқта';el('list').innerHTML=items.slice(0,150).map(c=>'<div class="camera"><b>'+typeName(c.camera_type)+'</b><small>'+(c.road_direction||'Манзил кўрсатилмаган')+' • '+(c.speed_limit?c.speed_limit+' км/соат':'чеклов номаълум')+'</small><small>'+c.latitude.toFixed(5)+', '+c.longitude.toFixed(5)+' • '+(c.compass_direction||'йўналиш номаълум')+'</small></div>').join('')+(items.length>150?'<div class="muted">Қидирувни аниқлаштиринг — биринчи 150 натижа кўрсатилди.</div>':'')}
 
-let mapReady=false,carMarker=null,cameraMarkers=[],mapBearing=0,mapMode='tiles',tileCenter={lat:41.3,lon:64.5},tileZoom=5,tileDrag=null;
+let mapReady=false,carMarker=null,cameraSource=null,mapBearing=0,mapMode='maplibre',is3D=true;
 function mapStatus(t){const e=el('mapGpsState');if(e)e.textContent=t}
-function project(lat,lon,z){const n=Math.pow(2,z),x=(lon+180)/360*n,y=(1-Math.asinh(Math.tan(Math.max(-85,Math.min(85,lat))*Math.PI/180))/Math.PI)/2*n;return{x:x*256,y:y*256}}
-function unproject(x,y,z){const n=Math.pow(2,z),lon=x/(256*n)*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*y/(256*n))))*180/Math.PI;return{lat,lon}}
-function renderTileMap(){
- const host=el('map');if(!host)return;
- let layer=el('tileLayer'),markersLayer=el('markerLayer');
- if(!layer){host.innerHTML='<div id="tileLayer"></div><div id="markerLayer"></div><div class="tile-zoom"><button onclick="zoomTile(1)">+</button><button onclick="zoomTile(-1)">−</button></div>';layer=el('tileLayer');markersLayer=el('markerLayer')}
- const w=host.clientWidth||window.innerWidth,h=host.clientHeight||window.innerHeight,center=project(tileCenter.lat,tileCenter.lon,tileZoom),left=center.x-w/2,top=center.y-h/2;
- layer.innerHTML='';
- const x0=Math.floor(left/256),y0=Math.floor(top/256),x1=Math.floor((left+w)/256),y1=Math.floor((top+h)/256),n=Math.pow(2,tileZoom);
- for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){if(y<0||y>=n)continue;const xx=((x%n)+n)%n,img=document.createElement('img');img.className='radar-tile';img.alt='';img.draggable=false;img.src='https://'+['a','b','c','d'][(xx+y)%4]+'.basemaps.cartocdn.com/rastertiles/voyager/'+tileZoom+'/'+xx+'/'+y+'.png';img.style.left=(x*256-left)+'px';img.style.top=(y*256-top)+'px';img.onload=()=>mapStatus('ХАРИТА ЮКЛАНДИ • '+(mapZoomLabel()));img.onerror=()=>mapStatus('ХАРИТА УЧУН ИНТЕРНЕТ/СЕРВЕР ХАТОСИ');layer.appendChild(img)}
- renderTileMarkers(left,top,w,h);
+function cameraGeoJSON(){return {type:'FeatureCollection',features:cameras.filter(c=>Number.isFinite(+c.latitude)&&Number.isFinite(+c.longitude)).map(c=>({type:'Feature',geometry:{type:'Point',coordinates:[+c.longitude,+c.latitude]},properties:{id:c.id,type:c.camera_type||'camera',road:c.road_direction||'',limit:c.speed_limit||0,direction:c.compass_direction||''}}))}}
+function initMap(){
+ if(mapReady)return;
+ if(!window.maplibregl||!maplibregl.supported()){mapStatus('3D ХАРИТА ҚЎЛЛАНМАЙДИ • WebGL ЙЎҚ');return}
+ try{
+  map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:lastPos?[lastPos.coords.longitude,lastPos.coords.latitude]:[64.5,41.3],zoom:lastPos?15:5,pitch:55,bearing:0,maxPitch:75,antialias:true,attributionControl:true});
+  map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:true,visualizePitch:true}),'top-right');
+  map.on('load',()=>{
+   mapReady=true;
+   map.addSource('radar-cameras',{type:'geojson',data:cameraGeoJSON(),cluster:true,clusterRadius:42,clusterMaxZoom:13});
+   map.addLayer({id:'camera-clusters',type:'circle',source:'radar-cameras',filter:['has','point_count'],paint:{'circle-color':'#e99425','circle-radius':['step',['get','point_count'],15,20,19,50,24],'circle-stroke-width':2,'circle-stroke-color':'#fff'}});
+   map.addLayer({id:'camera-cluster-count',type:'symbol',source:'radar-cameras',filter:['has','point_count'],layout:{'text-field':['get','point_count_abbreviated'],'text-size':11},paint:{'text-color':'#07111f'}});
+   map.addLayer({id:'camera-points',type:'circle',source:'radar-cameras',filter:['!',['has','point_count']],paint:{'circle-radius':7,'circle-color':['match',['get','type'],'speed_camera','#ffb84d','alpr','#5da9ff','traffic_camera','#ff626d','#ffb84d'],'circle-stroke-width':2,'circle-stroke-color':'#fff'}});
+   const car=document.createElement('div');car.className='car-marker';car.innerHTML='<svg viewBox="0 0 32 48" aria-hidden="true"><path d="M16 2 L29 42 L16 34 L3 42 Z" fill="#16e0c5" stroke="#06202a" stroke-width="2"/></svg>';
+   carMarker=new maplibregl.Marker({element:car,anchor:'center',rotationAlignment:'map'}).setLngLat(lastPos?[lastPos.coords.longitude,lastPos.coords.latitude]:[64.5,41.3]).addTo(map);
+   map.on('click','camera-points',e=>{const p=e.features&&e.features[0];if(!p)return;const v=p.properties;new maplibregl.Popup({closeButton:true,offset:10}).setLngLat(e.lngLat).setHTML('<b>'+typeName(v.type)+'</b><br>'+(v.road||'Йўл номи йўқ')+'<br>'+(v.limit?('Чеклов: '+v.limit+' км/соат'):'Чеклов маълум эмас')).addTo(map)});
+   map.on('click','camera-clusters',e=>{const f=map.queryRenderedFeatures(e.point,{layers:['camera-clusters']})[0];if(!f)return;map.getSource('radar-cameras').getClusterExpansionZoom(f.properties.cluster_id,(err,z)=>{if(!err)map.easeTo({center:f.geometry.coordinates,zoom:z})})});
+   map.on('mouseenter','camera-points',()=>map.getCanvas().style.cursor='pointer');map.on('mouseleave','camera-points',()=>map.getCanvas().style.cursor='');
+   mapStatus('3D ХАРИТА ЮКЛАНДИ');
+   if(lastPos)updateMapPosition(lastPos.coords.latitude,lastPos.coords.longitude,lastPos.coords.heading,true);
+   setTimeout(()=>map.resize(),300);
+  });
+  map.on('error',e=>{if(!mapReady)mapStatus('ХАРИТА СЕРВЕРИГА УЛАНИШДА ХАТО')});
+ }catch(e){mapStatus('ХАРИТА ХАТОСИ: '+String(e.message||e).slice(0,35))}
 }
-function mapZoomLabel(){return tileZoom+'x • GPS '+(lastPos?'ФАОЛ':'КУТИЛМОҚДА')}
-function renderTileMarkers(left,top,w,h){
- const box=el('markerLayer');if(!box)return;box.innerHTML='';
- const cp=project(tileCenter.lat,tileCenter.lon,tileZoom),ox=cp.x-w/2,oy=cp.y-h/2;
- if(lastPos){const p=project(lastPos.coords.latitude,lastPos.coords.longitude,tileZoom),car=document.createElement('div');car.className='tile-car';car.textContent='▲';car.style.left=(p.x-ox)+'px';car.style.top=(p.y-oy)+'px';car.style.transform='translate(-50%,-50%) rotate('+(Number.isFinite(lastPos.coords.heading)?lastPos.coords.heading:0)+'deg)';box.appendChild(car)}
- for(const c of cameras){if(!Number.isFinite(+c.latitude)||!Number.isFinite(+c.longitude))continue;const p=project(+c.latitude,+c.longitude,tileZoom),sx=p.x-ox,sy=p.y-oy;if(sx<0||sy<0||sx>w||sy>h)continue;const dot=document.createElement('div');dot.className='tile-camera';dot.style.left=sx+'px';dot.style.top=sy+'px';dot.title=typeName(c.camera_type)+' • '+(c.road_direction||'');dot.onclick=()=>{mapStatus(dot.title)};box.appendChild(dot)}
+function renderCameraMarkers(){if(mapReady&&map.getSource('radar-cameras'))map.getSource('radar-cameras').setData(cameraGeoJSON())}
+function updateMapPosition(a,b,heading,first=false){
+ if(!mapReady||!map)return;
+ if(carMarker)carMarker.setLngLat([b,a]);
+ const bearing=Number.isFinite(heading)&&heading>=0?heading:map.getBearing();
+ if(Number.isFinite(heading)&&heading>=0&&carMarker)carMarker.setRotation(heading);
+ map.easeTo({center:[b,a],bearing:is3D?bearing:map.getBearing(),pitch:is3D?55:0,duration:first?0:220,essential:true});
 }
-function initMap(){if(mapReady)return;mapMode='tiles';map={getZoom:()=>tileZoom,setView:(ll,z)=>{tileCenter={lat:ll[0],lon:ll[1]};tileZoom=Math.max(3,Math.min(19,z||tileZoom));renderTileMap()},resize:renderTileMap,invalidateSize:renderTileMap};renderTileMap();mapReady=true;mapStatus('ХАРИТА ЮКЛАНМОҚДА...');if(lastPos)updateMapPosition(lastPos.coords.latitude,lastPos.coords.longitude,lastPos.coords.heading,true);const host=el('map');host.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;tileDrag={x:e.clientX,y:e.clientY,center:project(tileCenter.lat,tileCenter.lon,tileZoom)};host.setPointerCapture(e.pointerId)});host.addEventListener('pointermove',e=>{if(!tileDrag)return;const dx=e.clientX-tileDrag.x,dy=e.clientY-tileDrag.y;tileCenter=unproject(tileDrag.center.x-dx,tileDrag.center.y-dy,tileZoom);renderTileMap()});host.addEventListener('pointerup',()=>tileDrag=null);host.addEventListener('pointercancel',()=>tileDrag=null);host.addEventListener('wheel',e=>{e.preventDefault();zoomTile(e.deltaY<0?1:-1)},{passive:false});}
-function zoomTile(delta){tileZoom=Math.max(3,Math.min(19,tileZoom+delta));renderTileMap()}
-function renderCameraMarkers(){renderTileMap()}
-function updateMapPosition(a,b,heading,first=false){if(!mapReady)return;tileCenter={lat:a,lon:b};if(Number.isFinite(heading)&&heading>=0)mapBearing=heading;renderTileMap()}
-function toggle3D(){el('view3d').textContent='2D • ХАРИТА';mapStatus('2D ХАРИТА • 3D кейинги версияда');}
-function centerMap(){if(lastPos){updateMapPosition(lastPos.coords.latitude,lastPos.coords.longitude,lastPos.coords.heading);tileZoom=Math.max(tileZoom,16);renderTileMap()}else startGPS()}
+function toggle3D(){is3D=!is3D;if(mapReady)map.easeTo({pitch:is3D?55:0,duration:450});el('view3d').textContent=is3D?'3D • ЁҚИЛГАН':'2D • ЁҚИЛГАН';mapStatus(is3D?'3D КЎРИНИШ':'2D КЎРИНИШ')}
+function centerMap(){if(lastPos){tileZoom=16;updateMapPosition(lastPos.coords.latitude,lastPos.coords.longitude,lastPos.coords.heading,true);if(mapReady)map.easeTo({center:[lastPos.coords.longitude,lastPos.coords.latitude],zoom:16,pitch:is3D?55:0,duration:500})}else startGPS()}
+window.addEventListener('resize',()=>{if(mapReady&&map)map.resize()});
 window.addEventListener("error",e=>{mapStatus("ИЛОВА ХАТОСИ: "+String(e.message||"JavaScript").slice(0,45))});window.addEventListener("unhandledrejection",e=>{mapStatus("ТАРМОҚ/СКРИПТ ХАТОСИ: "+String(e.reason||"").slice(0,42))});loadSettings();initMap();loadDb();startGPS();
 </script></body></html>
