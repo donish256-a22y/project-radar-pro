@@ -33,11 +33,15 @@ function render(){
  const w=map.clientWidth,h=map.clientHeight,c=world(center.lat,center.lon,z),left=c.x-w/2,top=c.y-h/2;
  tiles.innerHTML='';const minX=Math.floor(left/256),maxX=Math.floor((left+w)/256),minY=Math.floor(top/256),maxY=Math.floor((top+h)/256),n=2**z;
  for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++){if(y<0||y>=n)continue;const img=document.createElement('img');img.className='tile';img.draggable=false;img.src='https://tile.openstreetmap.org/'+z+'/'+((x%n+n)%n)+'/'+y+'.png';img.style.left=(x*256-left)+'px';img.style.top=(y*256-top)+'px';img.onerror=()=>{img.style.background='#26384a'};tiles.appendChild(img)}
+ drawMarkers(left,top);
+}
+function drawMarkers(leftOverride,topOverride){
+ const c=world(center.lat,center.lon,z),left=leftOverride??(c.x-map.clientWidth/2),top=topOverride??(c.y-map.clientHeight/2);
  if(car){const p=world(car.lat,car.lon,z);carEl.style.left=(p.x-left)+'px';carEl.style.top=(p.y-top)+'px';carEl.style.transform='translate(-50%,-50%) rotate('+car.bearing+'deg)'}
  markers.innerHTML='';cameras.forEach(ca=>{const p=world(ca.lat,ca.lon,z);const el=document.createElement('div');el.className='camera';el.textContent='!';el.style.left=(p.x-left)+'px';el.style.top=(p.y-top)+'px';el.title='OSM даги тезлик назорати белгиси';markers.appendChild(el)});
 }
-window.updateCar=function(lat,lon,speed,bearing,accuracy){car={lat,lon,bearing};document.getElementById('speed').textContent=Math.round(speed)+' км/соат';document.getElementById('accuracy').textContent='GPS аниқлиги '+Math.round(accuracy)+' м';if(!window.centered){center={lat,lon};window.centered=true}render();checkCameras();setStatus('GPS фаол • камералар: '+cameras.length)};
-window.setCameras=function(data){cameras=Array.from(data||[]);render();setStatus(cameras.length+' та OSM камера белгиси топилди');checkCameras()};
+window.updateCar=function(lat,lon,speed,bearing,accuracy){car={lat,lon,bearing};document.getElementById('speed').textContent=Math.round(speed)+' км/соат';document.getElementById('accuracy').textContent='GPS аниқлиги '+Math.round(accuracy)+' м';if(!window.centered){center={lat,lon};window.centered=true;render()}else drawMarkers();checkCameras();setStatus('GPS фаол • камералар: '+cameras.length)};
+window.setCameras=function(data){cameras=Array.from(data||[]);drawMarkers();setStatus(cameras.length+' та OSM камера белгиси топилди');checkCameras()};
 window.cameraStatus=function(t){setStatus(t)};
 function setStatus(t){document.getElementById('status').textContent=t}
 function centerCar(){if(car){center={lat:car.lat,lon:car.lon};window.centered=true;render()}else setStatus('GPS жойлашуви кутилмоқда')}
