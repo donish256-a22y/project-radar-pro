@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
     private var gpsStarted = false
     private var uzbekTtsReady = false
     private var lastCameraQuery = 0L
+    private var cacheLoadedForLocation = false
     private var latestLocation: Location? = null
     private val prefs by lazy { getSharedPreferences("radar_pro_settings", MODE_PRIVATE) }
     @Volatile private var aiBusy = false
@@ -134,6 +135,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
         val accuracy = location.accuracy
         runOnUiThread {
             if (mapReady) {
+                if (!cacheLoadedForLocation) { cacheLoadedForLocation = true; loadCachedCameras(lat, lon) }
                 mapView.evaluateJavascript("window.updateCar($lat,$lon,$speed,$bearing,$accuracy)", null)
                 if (System.currentTimeMillis() - lastCameraQuery > 300000L) {
                     lastCameraQuery = System.currentTimeMillis()
@@ -143,18 +145,45 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
         }
     }
 
+    private fun loadCachedCameras(lat: Double, lon: Double) {
+        try {
+            val raw = prefs.getString("camera_cache", "").orEmpty()
+            val oldLat = prefs.getString("camera_cache_lat", "")?.toDoubleOrNull() ?: return
+            val oldLon = prefs.getString("camera_cache_lon", "")?.toDoubleOrNull() ?: return
+            if (raw.isBlank()) return
+            val distance = FloatArray(1)
+            Location.distanceBetween(lat, lon, oldLat, oldLon, distance)
+            if (distance[0] <= 18000f) {
+                val cached = JSONArray(raw)
+                mapView.evaluateJavascript("window.setCameras($cached)", null)
+                js("window.cameraStatus('Офлайн кэш: аввал юкланган камера белгилари кўрсатилмоқда')")
+            }
+        } catch (_: Exception) {}
+    }
+
     private fun fetchCameras(lat: Double, lon: Double) {
         thread {
             try {
                 val query = "[out:json][timeout:25];(nwr(around:20000,$lat,$lon)[\"highway\"=\"speed_camera\"];nwr(around:20000,$lat,$lon)[\"enforcement\"=\"maxspeed\"];);out center;"
                 val encoded = URLEncoder.encode(query, "UTF-8")
-                val conn = URL("https://overpass-api.de/api/interpreter?data=$encoded").openConnection() as HttpURLConnection
-                conn.connectTimeout = 15000
-                conn.readTimeout = 30000
-                conn.setRequestProperty("User-Agent", "RADAR-PRO-Android/1.0")
-                val body = conn.inputStream.bufferedReader().use { it.readText() }
-                conn.disconnect()
-                val source = JSONObject(body).optJSONArray("elements") ?: JSONArray()
+                val endpoints = listOf("https://overpass-api.de/api/interpreter?data=$encoded", "https://overpass.kumi.systems/api/interpreter?data=$encoded")
+                var body: String? = null
+                var lastError: Exception? = null
+                for (endpoint in endpoints) {
+                    try {
+                        val conn = URL(endpoint).openConnection() as HttpURLConnection
+                        conn.connectTimeout = 12000
+                        conn.readTimeout = 25000
+                        conn.setRequestProperty("User-Agent", "RADAR-PRO-Android/1.0")
+                        val code = conn.responseCode
+                        if (code !in 200..299) throw Exception("HTTP $code")
+                        body = conn.inputStream.bufferedReader().use { it.readText() }
+                        conn.disconnect()
+                        if (!body.isNullOrBlank()) break
+                    } catch (e: Exception) { lastError = e }
+                }
+                val response = body ?: throw (lastError ?: Exception("Камералар сервери жавоб бермади"))
+                val source = JSONObject(response).optJSONArray("elements") ?: JSONArray()
                 val cameras = JSONArray()
                 for (i in 0 until source.length()) {
                     val item = source.getJSONObject(i)
@@ -165,11 +194,14 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
                     cameras.put(JSONObject().put("id", item.optString("type") + item.optLong("id"))
                         .put("lat", cameraLat).put("lon", cameraLon))
                 }
+                prefs.edit().putString("camera_cache", cameras.toString())
+                    .putString("camera_cache_lat", lat.toString())
+                    .putString("camera_cache_lon", lon.toString()).apply()
                 runOnUiThread {
                     if (mapReady) mapView.evaluateJavascript("window.setCameras($cameras)", null)
                 }
             } catch (_: Exception) {
-                runOnUiThread { js("window.cameraStatus('Камералар базасига уланиб бўлмади')") }
+                runOnUiThread { js("window.cameraStatus('Камералар интернет орқали янгиланмади. Сақланган база бўлса, кэш ишлатилади.')") }
             }
         }
     }
