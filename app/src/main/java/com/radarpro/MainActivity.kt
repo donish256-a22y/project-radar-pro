@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
             settings.blockNetworkImage = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.cacheMode = WebSettings.LOAD_DEFAULT
+            settings.mediaPlaybackRequiresUserGesture = false
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onReceivedError(view: WebView?, request: android.webkit.WebResourceRequest?, error: android.webkit.WebResourceError?) {
@@ -285,9 +286,31 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
                 aiBusy = false
             }
             val finalAnswer = answer
+            var audioBase64: String? = null
+            try {
+                if (finalAnswer.length >= 20 && endpoint.isNotBlank()) {
+                    val voiceConn = (URL(endpoint.trimEnd('/') + "/tts").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "POST"
+                        connectTimeout = 10000
+                        readTimeout = 45000
+                        doOutput = true
+                        setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    }
+                    voiceConn.outputStream.use {
+                        it.write(JSONObject().put("text", finalAnswer).put("voice", "male").toString().toByteArray(Charsets.UTF_8))
+                    }
+                    if (voiceConn.responseCode in 200..299) {
+                        audioBase64 = JSONObject(voiceConn.inputStream.bufferedReader().use { it.readText() }).optString("audio").takeIf { it.isNotBlank() }
+                    }
+                    voiceConn.disconnect()
+                }
+            } catch (_: Exception) {}
+            val audio = audioBase64
             runOnUiThread {
                 js("window.showReply(" + JSONObject.quote(finalAnswer) + ")")
-                speakUzbek(finalAnswer)
+                if (audio != null && mapReady) {
+                    mapView.evaluateJavascript("window.playAiAudio(" + JSONObject.quote(audio) + ")", null)
+                } else speakUzbek(finalAnswer)
             }
         }
     }
