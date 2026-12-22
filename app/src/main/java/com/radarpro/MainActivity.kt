@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
     private var gpsStarted = false
     private var uzbekTtsReady = false
     private var lastCameraQuery = 0L
+    private var latestLocation: Location? = null
 
     private val permissionRequest = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -113,6 +114,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
     }
 
     override fun onLocationChanged(location: Location) {
+        latestLocation = location
         val lat = location.latitude
         val lon = location.longitude
         val speed = (location.speed * 3.6f).coerceAtLeast(0f)
@@ -212,7 +214,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
         @JavascriptInterface fun speak(text: String) { runOnUiThread { speakUzbek(text) } }
         @JavascriptInterface fun reloadCameras() {
             if (hasLocationPermission()) {
-                try { locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { fetchCameras(it.latitude, it.longitude) } }
+                try { (latestLocation ?: locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER))?.let { fetchCameras(it.latitude, it.longitude) } }
                 catch (_: Exception) { js("window.cameraStatus('GPS жойлашуви ҳали аниқланмади')") }
             }
         }
