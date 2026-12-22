@@ -50,7 +50,7 @@ function checkCameras(){if(!car||!cameras.length)return;let best=null,dist=1e9;c
 map.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,c:{...center}};map.setPointerCapture(e.pointerId)});
 map.addEventListener('pointermove',e=>{if(!drag)return;const a=world(drag.c.lat,drag.c.lon,z),p=geo(a.x-(e.clientX-drag.x),a.y-(e.clientY-drag.y),z);center=p;render()});
 map.addEventListener('pointerup',()=>drag=null);map.addEventListener('pointercancel',()=>drag=null);
-window.showHeard=t=>{document.getElementById('voice').textContent='Сиз: '+t};
+window.playAiAudio=function(base64){try{const audio=new Audio('data:audio/mpeg;base64,'+base64);audio.play().catch(()=>voiceStatus('Овозни автоматик қўйиб бўлмади. Телефон овозини текширинг.'))}catch(e){voiceStatus('Овоз файлини очиб бўлмади')}};window.showHeard=t=>{document.getElementById('voice').textContent='Сиз: '+t};
 window.showReply=t=>{document.getElementById('voice').textContent='RADAR PRO: '+t};
 window.voiceStatus=t=>{document.getElementById('voice').textContent=t};
 window.openSettings=function(){document.getElementById('settings').style.display='block';try{document.getElementById('aiUrl').value=RadarBridge.getAiEndpoint()||''}catch(e){}};window.closeSettings=function(){document.getElementById('settings').style.display='none'};window.saveSettings=function(){try{RadarBridge.setAiEndpoint(document.getElementById('aiUrl').value)}catch(e){voiceStatus('AI манзилини сақлаб бўлмади')}};window.aiEndpointSaved=function(url){voiceStatus(url?'Онлайн AI сервер манзили сақланди':'Онлайн AI манзили ўчирилди');closeSettings()};window.addEventListener('resize',render);render();setStatus('Харита тайёр • GPS жойлашуви кутилмоқда');
