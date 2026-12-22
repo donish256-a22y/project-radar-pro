@@ -274,7 +274,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
     inner class MapBridge {
         @JavascriptInterface fun listen() { runOnUiThread { startListening() } }
         @JavascriptInterface fun speak(text: String) { runOnUiThread { speakUzbek(text) } }
-        @JavascriptInterface fun setAiEndpoint(url: String) { setAiEndpoint(url) }
+        @JavascriptInterface fun setAiEndpoint(url: String) { this@MainActivity.setAiEndpoint(url) }
         @JavascriptInterface fun getAiEndpoint(): String = prefs.getString("ai_endpoint", "") ?: ""
         @JavascriptInterface fun reloadCameras() {
             if (hasLocationPermission()) {
