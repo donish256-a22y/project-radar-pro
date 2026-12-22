@@ -2,7 +2,7 @@
 <html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>RADAR PRO</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07111f;font-family:Arial,sans-serif;color:#fff}
-#map{position:absolute;inset:0;overflow:hidden;background:#182b3c;touch-action:none}.tile{position:absolute;width:256px;height:256px;user-select:none;pointer-events:none}
+#map{position:absolute;inset:0;overflow:hidden;background:#182b3c;touch-action:none}.tile{position:absolute;width:256px;height:256px;user-select:none;pointer-events:none;background:#26384a}
 .top{position:absolute;z-index:10;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
 .panel{background:#101f33ed;border:1px solid #28435f;border-radius:14px;padding:10px 13px;box-shadow:0 4px 18px #0008}
 .brand{font-weight:900;letter-spacing:1px}.small{font-size:11px;color:#a9c0d8;margin-top:4px}.speed{font-size:23px;font-weight:800;text-align:right}
@@ -19,7 +19,7 @@ button{border:0;border-radius:12px;background:#0878d1;color:white;padding:12px;f
 </style></head><body>
 <div id="map"><div id="tiles"></div><div id="markers"></div><div id="car">🚘</div></div>
 <div class="top"><div class="panel"><div class="brand">RADAR PRO</div><div class="small">Йўлдаги ёрдамчингиз</div></div><div class="panel"><div class="speed" id="speed">0 км/соат</div><div class="small" id="accuracy">GPS кутилмоқда</div></div></div>
-<div id="status">Харита юкланмоқда…</div>
+<div id="status">Харита юкланмоқда…</div><div id="attribution" style="position:absolute;z-index:8;right:5px;bottom:5px;background:#101f33cc;color:#d6eaff;padding:3px 6px;border-radius:5px;font-size:9px">© OpenStreetMap contributors</div>
 <div class="controls"><button onclick="zoom(1)">+</button><button onclick="zoom(-1)">−</button><button onclick="centerCar()">◎</button></div>
 <div id="voice">Микрофонни босиб гапиринг. Овоз таниш телефон хизматига боғлиқ.</div><button id="mic" onclick="RadarBridge.listen()">🎙</button>
 <div class="bottom"><button onclick="centerCar()">МАШИНАМ</button><button onclick="RadarBridge.reloadCameras()">КАМЕРАЛАРНИ ЯНГИЛАШ</button></div>
@@ -32,7 +32,7 @@ function geo(x,y,zoom){const n=2**zoom,lon=x/(256*n)*360-180,lat=Math.atan(Math.
 function render(){
  const w=map.clientWidth,h=map.clientHeight,c=world(center.lat,center.lon,z),left=c.x-w/2,top=c.y-h/2;
  tiles.innerHTML='';const minX=Math.floor(left/256),maxX=Math.floor((left+w)/256),minY=Math.floor(top/256),maxY=Math.floor((top+h)/256),n=2**z;
- for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++){if(y<0||y>=n)continue;const img=document.createElement('img');img.className='tile';img.draggable=false;img.src='https://tile.openstreetmap.org/'+z+'/'+((x%n+n)%n)+'/'+y+'.png';img.style.left=(x*256-left)+'px';img.style.top=(y*256-top)+'px';img.onerror=()=>{img.style.background='#26384a'};tiles.appendChild(img)}
+ for(let x=minX;x<=maxX;x++)for(let y=minY;y<=maxY;y++){if(y<0||y>=n)continue;const img=document.createElement('img');img.className='tile';img.draggable=false;const tx=((x%n)+n)%n;img.src='https://tile.openstreetmap.org/'+z+'/'+tx+'/'+y+'.png';img.style.left=(x*256-left)+'px';img.style.top=(y*256-top)+'px';img.onerror=()=>{if(!img.dataset.fallback){img.dataset.fallback='1';img.src='https://basemaps.cartocdn.com/rastertiles/voyager/'+z+'/'+tx+'/'+y+'.png'}else{img.style.background='#26384a';setStatus('Харита серверлари жавоб бермаяпти. Интернетни текширинг.')}};img.onload=()=>setStatus('Харита юкланди • OpenStreetMap');tiles.appendChild(img)}
  drawMarkers(left,top);
 }
 function drawMarkers(leftOverride,topOverride){
