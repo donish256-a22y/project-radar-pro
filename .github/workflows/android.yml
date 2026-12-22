@@ -11,6 +11,11 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      KEYSTORE_ENCRYPTION_PASSWORD: ${{ secrets.KEYSTORE_ENCRYPTION_PASSWORD }}
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -26,12 +31,32 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Decrypt signing key
+        if: ${{ env.KEYSTORE_ENCRYPTION_PASSWORD != '' && env.KEYSTORE_PASSWORD != '' && env.KEY_ALIAS != '' && env.KEY_PASSWORD != '' }}
+        run: |
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+            -in radarpro-release.p12.enc \
+            -out app/radarpro-release.p12 \
+            -pass env:KEYSTORE_ENCRYPTION_PASSWORD
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
+
+      - name: Build signed release APK
+        if: ${{ env.KEYSTORE_ENCRYPTION_PASSWORD != '' && env.KEYSTORE_PASSWORD != '' && env.KEY_ALIAS != '' && env.KEY_PASSWORD != '' }}
+        run: gradle --no-daemon assembleRelease
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: RADAR-PRO-debug
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload signed release APK
+        if: ${{ env.KEYSTORE_ENCRYPTION_PASSWORD != '' && env.KEYSTORE_PASSWORD != '' && env.KEY_ALIAS != '' && env.KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: RADAR-PRO-release
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
