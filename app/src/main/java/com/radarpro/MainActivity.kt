@@ -80,7 +80,10 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     mapReady = true
-                    if (hasLocationPermission()) startGPS()
+                    if (hasLocationPermission()) {
+                        startGPS()
+                        try { locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { onLocationChanged(it) } } catch (_: Exception) {}
+                    }
                 }
             }
             addJavascriptInterface(MapBridge(), "RadarBridge")
