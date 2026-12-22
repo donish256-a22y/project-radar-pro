@@ -43,10 +43,18 @@ class MainActivity : ComponentActivity() {
             if (status == TextToSpeech.SUCCESS) {
                 val engine = textToSpeech
                 val uz = engine?.setLanguage(Locale("uz", "UZ"))
-                if (uz == TextToSpeech.LANG_MISSING_DATA || uz == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    engine?.setLanguage(Locale("ru", "RU"))
-                }
-                engine?.setSpeechRate(1.0f)
+                val selectedLocale = if (uz == TextToSpeech.LANG_MISSING_DATA || uz == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    val ru = engine?.setLanguage(Locale("ru", "RU"))
+                    Locale("ru", "RU")
+                } else Locale("uz", "UZ")
+                val femaleVoice = engine?.voices?.filter { it.locale.language == selectedLocale.language }
+                    ?.firstOrNull { voice ->
+                        val n = voice.name.lowercase(Locale.ROOT)
+                        n.contains("female") || n.contains("woman") || n.contains("zira") || n.contains("elena") || n.contains("irina")
+                    }
+                if (femaleVoice != null) engine?.voice = femaleVoice
+                engine?.setSpeechRate(0.94f)
+                engine?.setPitch(1.08f)
                 ttsReady = true
                 pendingSpeech?.let { speakNative(it); pendingSpeech = null }
             }
