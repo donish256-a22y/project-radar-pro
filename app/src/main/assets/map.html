@@ -51,7 +51,7 @@ function initMap(){
    if(cameras.length) window.setCameras(cameras);
    if(car) window.updateCar(car.lat,car.lon,car.speed,car.bearing,car.accuracy);
   });
-  map.on('error',e=>{if(!map.loaded())setStatus('Харита маълумотини юклашда интернет хатоси')});
+  map.on('dragstart',()=>{follow=false;setStatus('Харита қўлда бошқариляпти. Машинам тугмаси кузатувни қайта ёқади.')});\n  map.on('error',e=>{if(!map.loaded())setStatus('Харита маълумотини юклашда интернет хатоси')});
  }catch(e){fallbackMap()}
 }
 function zoom(d){if(map)map[d>0?'zoomIn':'zoomOut']({duration:250})}
