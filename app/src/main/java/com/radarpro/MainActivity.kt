@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
             .build()
 
         webView = WebView(this)
+        webView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
         webView.setBackgroundColor(android.graphics.Color.rgb(7, 17, 31))
         webView.settings.apply {
             javaScriptEnabled = true
