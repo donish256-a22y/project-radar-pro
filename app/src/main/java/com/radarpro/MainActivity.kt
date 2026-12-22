@@ -38,6 +38,8 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
     private var uzbekTtsReady = false
     private var lastCameraQuery = 0L
     private var latestLocation: Location? = null
+    private val prefs by lazy { getSharedPreferences("radar_pro_settings", MODE_PRIVATE) }
+    @Volatile private var aiBusy = false
 
     private val permissionRequest = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -65,7 +67,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
                 }
                 override fun onResults(results: Bundle?) {
                     val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                    if (phrase.isNotBlank()) answerLocally(phrase)
+                    if (phrase.isNotBlank()) askOnlineAI(phrase)
                     else js("window.voiceStatus('Овоз тушунарсиз бўлди')")
                 }
                 override fun onPartialResults(partialResults: Bundle?) {}
@@ -187,6 +189,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "uz-UZ")
                 putExtra(RecognizerIntent.EXTRA_ONLY_RETURN_LANGUAGE_PREFERENCE, false)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
             }
             speech.startListening(intent)
         } catch (_: Exception) {
@@ -194,19 +197,69 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
         }
     }
 
-    private fun answerLocally(question: String) {
+    private fun askOnlineAI(question: String) {
         js("window.showHeard(" + JSONObject.quote(question) + ")")
-        val q = question.lowercase(Locale("uz", "UZ"))
-        val answer = when {
-            q.contains("салом") || q.contains("ассалом") -> "Ва алайкум ассалом! Йўлда ёрдам беришга тайёрман."
-            q.contains("тезлик") -> "Ҳозирги тезлигингиз хаританинг юқори қисмида кўрсатилган."
-            q.contains("радар") || q.contains("камера") -> "Мен OpenStreetMap базасида белгиланган назорат камераларини қидиряпман. База тўлиқ бўлмаслиги мумкин."
-            q.contains("қаер") || q.contains("жойлаш") -> "Жойлашувингиз GPS рухсати ва сигналга қараб харитада кўрсатилади."
-            q.contains("ёрдам") -> "Машинангизнинг жойлашуви, тезлиги ва базага киритилган камералар бўйича ёрдам бера оламан."
-            else -> "Саволингизни эшитдим, лекин ҳозир менда онлайн сунъий интеллект хизмати уланмаган. Ҳозирча радар ва йўл маълумотлари бўйича қисқа буйруқларни тушунаман."
+        val endpoint = prefs.getString("ai_endpoint", "")?.trim().orEmpty()
+        if (endpoint.isBlank()) {
+            val fallback = "Онлайн AI ҳали серверга уланмаган. Созламаларда Cloudflare Worker манзилини киритинг."
+            js("window.showReply(" + JSONObject.quote(fallback) + ")")
+            speakUzbek(fallback)
+            return
         }
-        js("window.showReply(" + JSONObject.quote(answer) + ")")
-        speakUzbek(answer)
+        if (aiBusy) {
+            js("window.voiceStatus('Аввалги саволга жавоб тайёрланяпти…')")
+            return
+        }
+        aiBusy = true
+        js("window.voiceStatus('Онлайн сунъий интеллектга уланяпман…')")
+        thread {
+            var answer = ""
+            try {
+                val url = URL(endpoint)
+                require(url.protocol == "https") { "Фақат HTTPS манзил қабул қилинади" }
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 12000
+                    readTimeout = 30000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    setRequestProperty("Accept", "application/json")
+                }
+                val payload = JSONObject().put("message", question)
+                    .put("language", "uz-Cyrl")
+                    .put("context", "RADAR PRO: Ўзбекистон йўлларида хавфсиз ҳайдаш ёрдамчиси. Камера базаси тўлиқ эмаслигини очиқ айт.")
+                conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (code !in 200..299) throw Exception("Сервер хатоси HTTP $code")
+                val json = JSONObject(body)
+                answer = json.optString("reply").trim()
+                if (answer.isBlank()) throw Exception("AI серверидан бўш жавоб келди")
+                if (answer.length > 1800) answer = answer.take(1800)
+                conn.disconnect()
+            } catch (e: Exception) {
+                answer = "Онлайн AI билан боғланиб бўлмади: " + (e.message ?: "алоқа хатоси") +
+                    ". Интернет ва сервер манзилини текширинг."
+            } finally {
+                aiBusy = false
+            }
+            val finalAnswer = answer
+            runOnUiThread {
+                js("window.showReply(" + JSONObject.quote(finalAnswer) + ")")
+                speakUzbek(finalAnswer)
+            }
+        }
+    }
+
+    private fun setAiEndpoint(value: String) {
+        val clean = value.trim().trimEnd('/')
+        if (clean.isNotEmpty() && !clean.startsWith("https://")) {
+            js("window.voiceStatus('Сервер манзили https:// билан бошланиши керак')")
+            return
+        }
+        prefs.edit().putString("ai_endpoint", clean).apply()
+        js("window.aiEndpointSaved(" + JSONObject.quote(clean) + ")")
     }
 
     private fun speakUzbek(text: String) {
@@ -221,6 +274,8 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
     inner class MapBridge {
         @JavascriptInterface fun listen() { runOnUiThread { startListening() } }
         @JavascriptInterface fun speak(text: String) { runOnUiThread { speakUzbek(text) } }
+        @JavascriptInterface fun setAiEndpoint(url: String) { setAiEndpoint(url) }
+        @JavascriptInterface fun getAiEndpoint(): String = prefs.getString("ai_endpoint", "") ?: ""
         @JavascriptInterface fun reloadCameras() {
             if (hasLocationPermission()) {
                 try { (latestLocation ?: locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER) ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER))?.let { fetchCameras(it.latitude, it.longitude) } }
