@@ -38,7 +38,7 @@ function setStatus(t){document.getElementById('status').textContent=t}
 function initMap(){
  if(!window.maplibregl){fallbackMap();return}
  try{
-  map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/liberty',center:[64.5,41.3],zoom:5,pitch:55,bearing:0,maxPitch:75,attributionControl:true,logoPosition:'bottom-left'});
+  map=new maplibregl.Map({container:'map',style:'https://tiles.openfreemap.org/styles/bright',center:[64.5,41.3],zoom:5,pitch:55,bearing:0,maxPitch:75,attributionControl:true,logoPosition:'bottom-left'});
   map.addControl(new maplibregl.NavigationControl({showCompass:true,showZoom:false,visualizePitch:true}),'top-left');
   map.on('load',()=>{
    try{
