@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>RADAR PRO</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}html,body,#map{height:100%;width:100%;margin:0;background:#07111f;font-family:Arial,sans-serif}
+.top{position:absolute;z-index:1000;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;pointer-events:none}
+.panel{background:#101f33ee;color:#fff;border:1px solid #28435f;border-radius:14px;padding:10px 13px;box-shadow:0 4px 18px #0006}
+.brand{font-weight:800;letter-spacing:1px}.speed{font-size:24px;font-weight:800;text-align:right}.small{font-size:11px;color:#a9c0d8;margin-top:3px}
+.bottom{position:absolute;z-index:1000;bottom:18px;left:12px;right:12px;display:flex;gap:8px}
+button{border:0;border-radius:12px;background:#0878d1;color:white;padding:13px 12px;font-weight:700;flex:1;font-size:13px}
+.status{position:absolute;z-index:1000;top:78px;left:12px;background:#101f33dd;color:#cce3f9;padding:7px 10px;border-radius:9px;font-size:12px}
+.car{font-size:27px;text-shadow:0 2px 5px #000}.leaflet-control-attribution{font-size:9px!important}
+</style></head><body><div id="map"></div>
+<div class="top"><div class="panel"><div class="brand">RADAR PRO</div><div class="small">Ўзбекистон йўл ёрдамчиси</div></div><div class="panel"><div class="speed" id="speed">0 км/соат</div><div class="small" id="accuracy">GPS кутилмоқда</div></div></div>
+<div class="status" id="status">Харита юкланмоқда…</div>
+<div class="bottom"><button onclick="centerCar()">МАШИНАМ</button><button onclick="loadNearbyCameras()">РАДАРЛАРНИ ЯНГИЛАШ</button></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+const map=L.map('map',{zoomControl:false}).setView([41.3,64.5],6);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);L.control.zoom({position:'bottomright'}).addTo(map);
+let car=null,carMarker=null,cameraLayer=L.layerGroup().addTo(map),cameraData=[],lastAlertId='';
+const carIcon=L.divIcon({className:'',html:'<div class="car">🚘</div>',iconSize:[34,34],iconAnchor:[17,17]});
+function setStatus(t){document.getElementById('status').textContent=t}
+function centerCar(){if(car)map.setView([car.lat,car.lon],16,{animate:true});else setStatus('GPS сигнали кутилмоқда')}
+window.updateCar=function(lat,lon,speed,bearing,accuracy){car={lat,lon,speed,bearing,accuracy};document.getElementById('speed').textContent=Math.round(speed)+' км/соат';document.getElementById('accuracy').textContent='GPS аниқлиги: '+Math.round(accuracy)+' м';if(!carMarker){carMarker=L.marker([lat,lon],{icon:carIcon}).addTo(map);map.setView([lat,lon],16)}else carMarker.setLatLng([lat,lon]);setStatus('GPS фаол • '+cameraData.length+' та база камераси');checkDistance();if(cameraData.length===0)loadNearbyCameras()};
+function distance(a,b){const R=6371000,p=Math.PI/180,dLat=(b.lat-a.lat)*p,dLon=(b.lon-a.lon)*p,x=Math.sin(dLat/2)**2+Math.cos(a.lat*p)*Math.cos(b.lat*p)*Math.sin(dLon/2)**2;return 2*R*Math.asin(Math.sqrt(x))}
+function checkDistance(){if(!car)return;let nearest=null,dist=1e9;cameraData.forEach(c=>{const d=distance(car,c);if(d<dist){dist=d;nearest=c}});if(nearest&&dist<700){if(nearest.id!==lastAlertId){lastAlertId=nearest.id;const msg='Диққат! Олдингизда назорат камераси. Масофа '+Math.round(dist)+' метр.';if(window.RadarBridge)RadarBridge.speakAlert(msg);setStatus('⚠ Камерага '+Math.round(dist)+' м қолди')}}else lastAlertId=''}
+async function loadNearbyCameras(){if(!car){setStatus('GPS аниқлангач радарлар юкланади');return}setStatus('Яқин камералар қидирилмоқда…');const q='[out:json][timeout:20];(node(around:15000,'+car.lat+','+car.lon+')["highway"="speed_camera"];way(around:15000,'+car.lat+','+car.lon+')["highway"="speed_camera"];node(around:15000,'+car.lat+','+car.lon+')["enforcement"];);out center tags;';try{const r=await fetch('https://overpass-api.de/api/interpreter?data='+encodeURIComponent(q));if(!r.ok)throw new Error('server '+r.status);const j=await r.json();cameraLayer.clearLayers();cameraData=[];j.elements.forEach(e=>{const lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon;if(!lat||!lon)return;const c={id:String(e.id),lat,lon};cameraData.push(c);L.circleMarker([lat,lon],{radius:8,color:'#ff4b4b',fillColor:'#ff2424',fillOpacity:.9,weight:2}).bindPopup('Назорат камераси<br>OSM маълумоти').addTo(cameraLayer)});setStatus(cameraData.length+' та харитага киритилган камера топилди');checkDistance()}catch(e){setStatus('Камера базасига уланмади. Интернетни текширинг')}}
+window.addEventListener('load',()=>setTimeout(()=>{if(!window.L)setStatus('Харита юкланмади. Интернетни текширинг');else setStatus('GPS жойлашуви кутилмоқда')},2500));
+</script></body></html>
