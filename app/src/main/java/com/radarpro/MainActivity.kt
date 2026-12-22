@@ -17,6 +17,9 @@ import androidx.webkit.WebViewClientCompat
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var assetLoader: WebViewAssetLoader
+    private var textToSpeech: TextToSpeech? = null
+    private var ttsReady = false
+    private var pendingSpeech: String? = null
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -31,6 +34,19 @@ class MainActivity : ComponentActivity() {
         assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
+
+        textToSpeech = TextToSpeech(this) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                val engine = textToSpeech
+                val uz = engine?.setLanguage(Locale("uz", "UZ"))
+                if (uz == TextToSpeech.LANG_MISSING_DATA || uz == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    engine?.language = Locale("ru", "RU")
+                }
+                engine?.setSpeechRate(1.0f)
+                ttsReady = true
+                pendingSpeech?.let { speakNative(it); pendingSpeech = null }
+            }
+        }
 
         webView = WebView(this)
         webView.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, null)
@@ -53,6 +69,12 @@ class MainActivity : ComponentActivity() {
                 return assetLoader.shouldInterceptRequest(request.url)
             }
         }
+        webView.addJavascriptInterface(object {
+            @JavascriptInterface
+            fun speak(message: String?) {
+                runOnUiThread { if (!message.isNullOrBlank()) speakNative(message) }
+            }
+        }, "RadarVoice")
         webView.webChromeClient = object : WebChromeClient() {
             override fun onGeolocationPermissionsShowPrompt(
                 origin: String,
@@ -79,6 +101,15 @@ class MainActivity : ComponentActivity() {
         } else loadApp()
     }
 
+    private fun speakNative(message: String) {
+        val engine = textToSpeech
+        if (!ttsReady || engine == null) {
+            pendingSpeech = message
+            return
+        }
+        engine.speak(message, TextToSpeech.QUEUE_FLUSH, null, "radar-pro-alert")
+    }
+
     private fun loadApp() {
         if (::webView.isInitialized) {
             webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
@@ -96,6 +127,9 @@ class MainActivity : ComponentActivity() {
             webView.stopLoading()
             webView.destroy()
         }
+        textToSpeech?.stop()
+        textToSpeech?.shutdown()
+        textToSpeech = null
         super.onDestroy()
     }
 }
