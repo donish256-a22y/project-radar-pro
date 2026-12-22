@@ -70,7 +70,7 @@ window.setCameras=function(data){cameras=Array.from(data||[]);cameraMarkers.forE
 function distance(a,b){const p=Math.PI/180,d1=(b.lat-a.lat)*p,d2=(b.lon-a.lon)*p,h=Math.sin(d1/2)**2+Math.cos(a.lat*p)*Math.cos(b.lat*p)*Math.sin(d2/2)**2;return 12742000*Math.asin(Math.sqrt(h))}
 function bearingTo(a,b){const p=Math.PI/180,y=Math.sin((b.lon-a.lon)*p)*Math.cos(b.lat*p),x=Math.cos(a.lat*p)*Math.sin(b.lat*p)-Math.sin(a.lat*p)*Math.cos(b.lat*p)*Math.cos((b.lon-a.lon)*p);return(Math.atan2(y,x)*180/Math.PI+360)%360}
 function checkCameras(){if(!car||!cameras.length)return;let best=null,dist=1e9;cameras.forEach(c=>{const d=distance(car,c);if(d<dist){dist=d;best=c}});if(!best||dist>600)return;const now=Date.now();if(best.id===lastAlertId&&now-lastAlertAt<90000)return;if(car.speed>5){const delta=Math.abs(((bearingTo(car,best)-car.bearing+540)%360)-180);if(delta>85)return}lastAlertId=best.id;lastAlertAt=now;RadarBridge.speak('Диққат! Йўналишингизда тезлик назорати белгиси бор. Масофа тахминан '+Math.round(dist)+' метр. Йўлга эътибор беринг.')}
-window.showHeard=t=>{document.getElementById('voice').textContent='Сиз: '+t};
+window.playAiAudio=function(base64){try{const audio=new Audio('data:audio/mpeg;base64,'+base64);audio.play().catch(()=>voiceStatus('Овозни автоматик қўйиб бўлмади. Телефон овозини текширинг.'))}catch(e){voiceStatus('Овоз файлини очиб бўлмади')}};window.showHeard=t=>{document.getElementById('voice').textContent='Сиз: '+t};
 window.showReply=t=>{document.getElementById('voice').textContent='RADAR PRO: '+t};
 window.voiceStatus=t=>{document.getElementById('voice').textContent=t};
 window.cameraStatus=t=>setStatus(t);
