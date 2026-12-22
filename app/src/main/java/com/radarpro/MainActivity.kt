@@ -40,6 +40,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
     private var latestLocation: Location? = null
     private val prefs by lazy { getSharedPreferences("radar_pro_settings", MODE_PRIVATE) }
     @Volatile private var aiBusy = false
+    private val aiHistory = mutableListOf<Pair<String, String>>()
 
     private val permissionRequest = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -225,9 +226,15 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
                     setRequestProperty("Content-Type", "application/json; charset=utf-8")
                     setRequestProperty("Accept", "application/json")
                 }
+                val historyJson = JSONArray()
+                synchronized(aiHistory) {
+                    aiHistory.takeLast(10).forEach { pair ->
+                        historyJson.put(JSONObject().put("user", pair.first).put("assistant", pair.second))
+                    }
+                }
                 val payload = JSONObject().put("message", question)
                     .put("language", "uz-Cyrl")
-                    .put("context", "RADAR PRO: Ўзбекистон йўлларида хавфсиз ҳайдаш ёрдамчиси. Камера базаси тўлиқ эмаслигини очиқ айт.")
+                    .put("history", historyJson)
                 conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                 val code = conn.responseCode
                 val stream = if (code in 200..299) conn.inputStream else conn.errorStream
@@ -237,6 +244,7 @@ class MainActivity : ComponentActivity(), LocationListener, TextToSpeech.OnInitL
                 answer = json.optString("reply").trim()
                 if (answer.isBlank()) throw Exception("AI серверидан бўш жавоб келди")
                 if (answer.length > 1800) answer = answer.take(1800)
+                synchronized(aiHistory) { aiHistory.add(question to answer); while (aiHistory.size > 10) aiHistory.removeAt(0) }
                 conn.disconnect()
             } catch (e: Exception) {
                 answer = "Онлайн AI билан боғланиб бўлмади: " + (e.message ?: "алоқа хатоси") +
