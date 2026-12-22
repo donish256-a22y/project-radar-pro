@@ -43,20 +43,16 @@ class MainActivity : ComponentActivity() {
             if (status == TextToSpeech.SUCCESS) {
                 val engine = textToSpeech
                 val uz = engine?.setLanguage(Locale("uz", "UZ"))
-                val selectedLocale = if (uz == TextToSpeech.LANG_MISSING_DATA || uz == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    val ru = engine?.setLanguage(Locale("ru", "RU"))
-                    Locale("ru", "RU")
-                } else Locale("uz", "UZ")
-                val femaleVoice = engine?.voices?.filter { it.locale.language == selectedLocale.language }
-                    ?.firstOrNull { voice ->
-                        val n = voice.name.lowercase(Locale.ROOT)
-                        n.contains("female") || n.contains("woman") || n.contains("zira") || n.contains("elena") || n.contains("irina")
-                    }
-                if (femaleVoice != null) engine?.voice = femaleVoice
-                engine?.setSpeechRate(0.94f)
-                engine?.setPitch(1.08f)
-                ttsReady = true
-                pendingSpeech?.let { speakNative(it); pendingSpeech = null }
+                // Never silently switch to Russian: RADAR PRO must speak Uzbek only.
+                ttsReady = uz != TextToSpeech.LANG_MISSING_DATA &&
+                    uz != TextToSpeech.LANG_NOT_SUPPORTED
+                if (ttsReady) {
+                    engine?.setSpeechRate(0.88f)
+                    engine?.setPitch(1.02f)
+                    pendingSpeech?.let { speakNative(it); pendingSpeech = null }
+                } else {
+                    pendingSpeech = null
+                }
             }
         }
 
@@ -84,8 +80,10 @@ class MainActivity : ComponentActivity() {
         webView.addJavascriptInterface(object {
             @JavascriptInterface
             fun speak(message: String?) {
-                runOnUiThread { if (!message.isNullOrBlank()) speakNative(message) }
+                runOnUiThread { if (!message.isNullOrBlank() && ttsReady) speakNative(message) }
             }
+            @JavascriptInterface
+            fun isUzbekVoiceAvailable(): Boolean = ttsReady
         }, "RadarVoice")
         webView.webChromeClient = object : WebChromeClient() {
             override fun onGeolocationPermissionsShowPrompt(
