@@ -57,8 +57,8 @@ function toggle3d(){if(!map)return;threeD=!threeD;map.easeTo({pitch:threeD?55:0,
 function centerCar(){if(!map||!car){setStatus('GPS жойлашуви кутилмоқда');return}follow=true;map.easeTo({center:[car.lon,car.lat],zoom:Math.max(map.getZoom(),16),pitch:threeD?55:0,bearing:car.bearing||map.getBearing(),duration:700})}
 function ensureCarMarker(){
  if(carMarker)return;
- carElement=document.createElement('div');carElement.className='car-marker';carElement.textContent='🚘';
- carMarker=new maplibregl.Marker({element:carElement,anchor:'center',rotationAlignment:'map'}).setLngLat([car.lon,car.lat]).addTo(map);
+ const wrapper=document.createElement('div');carElement=document.createElement('div');carElement.className='car-marker';carElement.textContent='🚘';wrapper.appendChild(carElement);
+ carMarker=new maplibregl.Marker({element:wrapper,anchor:'center',rotationAlignment:'map'}).setLngLat([car.lon,car.lat]).addTo(map);
 }
 window.updateCar=function(lat,lon,speed,bearing,accuracy){
  car={lat,lon,speed,bearing,accuracy};document.getElementById('speed').textContent=Math.round(speed)+' км/соат';document.getElementById('accuracy').textContent='GPS аниқлиги '+Math.round(accuracy)+' м';
