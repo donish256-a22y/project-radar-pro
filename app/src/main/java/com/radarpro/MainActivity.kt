@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
                 val engine = textToSpeech
                 val uz = engine?.setLanguage(Locale("uz", "UZ"))
                 if (uz == TextToSpeech.LANG_MISSING_DATA || uz == TextToSpeech.LANG_NOT_SUPPORTED) {
-                    engine?.language = Locale("ru", "RU")
+                    engine?.setLanguage(Locale("ru", "RU"))
                 }
                 engine?.setSpeechRate(1.0f)
                 ttsReady = true
