@@ -40,7 +40,7 @@ function drawMarkers(leftOverride,topOverride){
  if(car){const p=world(car.lat,car.lon,z);carEl.style.left=(p.x-left)+'px';carEl.style.top=(p.y-top)+'px';carEl.style.transform='translate(-50%,-50%) rotate('+car.bearing+'deg)'}
  markers.innerHTML='';cameras.forEach(ca=>{const p=world(ca.lat,ca.lon,z);const el=document.createElement('div');el.className='camera';el.textContent='!';el.style.left=(p.x-left)+'px';el.style.top=(p.y-top)+'px';el.title='OSM даги тезлик назорати белгиси';markers.appendChild(el)});
 }
-window.updateCar=function(lat,lon,speed,bearing,accuracy){car={lat,lon,bearing};document.getElementById('speed').textContent=Math.round(speed)+' км/соат';document.getElementById('accuracy').textContent='GPS аниқлиги '+Math.round(accuracy)+' м';if(!window.centered){center={lat,lon};window.centered=true;render()}else drawMarkers();checkCameras();setStatus('GPS фаол • камералар: '+cameras.length)};
+window.updateCar=function(lat,lon,speed,bearing,accuracy){car={lat,lon,bearing};document.getElementById('speed').textContent=Math.round(speed)+' км/соат';document.getElementById('accuracy').textContent='GPS аниқлиги '+Math.round(accuracy)+' м';if(!window.centered){center={lat,lon};z=16;window.centered=true;render()}else drawMarkers();checkCameras();setStatus('GPS фаол • камералар: '+cameras.length)};
 window.setCameras=function(data){cameras=Array.from(data||[]);drawMarkers();setStatus(cameras.length+' та OSM камера белгиси топилди');checkCameras()};
 window.cameraStatus=function(t){setStatus(t)};
 function setStatus(t){document.getElementById('status').textContent=t}
