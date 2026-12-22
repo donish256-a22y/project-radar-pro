@@ -1,5 +1,9 @@
 package com.radarpro
 
+import android.webkit.JavascriptInterface
+import android.speech.tts.TextToSpeech
+import java.util.Locale
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
